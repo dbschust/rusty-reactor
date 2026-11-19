@@ -1,18 +1,20 @@
 //! Rusty Reactor
 //! Daniel Schuster
 
-use std::io::Write;
+
+const HEIGHT: usize = 10;
+const WIDTH: usize = 20;
 
 fn main() {
     let nuclide = Nuclide::new(4.5, Dir::N, 3.0, Charge::POS);
-    let mut area = Area::new(5, 5);
-    area.add(nuclide);
+    let mut area = Area::new();
+    area.add(nuclide, 2, 3);
     area.display();
 }
 
 /// A Nuclide represents a proton or neutron, with a mass, velocity, and direction.
 /// A Nuclide with a POS charge represents a proton, ZERO charge a neutron.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 struct Nuclide {
     mass: f32,
     dir: Dir,
@@ -42,36 +44,41 @@ impl Nuclide {
 /// with each other.
 #[derive(Debug, Clone)]
 struct Area {
-    height: usize,
-    width: usize,
-    board: Vec<Option<Nuclide>>,
+    //height: usize,
+    //width: usize,
+    //board: Vec<Vec<Option<Nuclide>>>,
+    board: [[Option<Nuclide>; WIDTH]; HEIGHT],
 }
+
 impl Area {
-    fn new(height: usize, width: usize) -> Area {
-        let squares = vec![None; height * width];
+    fn new(/*height: usize, width: usize*/) -> Area {
+        //let squares = vec![None; height * width];
+        let squares = [[None; WIDTH]; HEIGHT];
         Area {
-            height,
-            width,
+            //height,
+            //width,
             board: squares,
         }
     }
 
     /// moves an existing nuclide into the board area
-    fn add(&mut self, nuclide: Nuclide /* x: usize, y: usize*/) {
-        self.board.push(Some(nuclide));
+    /// at coordinate x,y.
+    fn add(&mut self, nuclide: Nuclide, x: usize, y: usize) {
+        self.board[x][y] = Some(nuclide);
     }
 
     /// displays the current state of the board, with . for empty locations,
     /// p for a proton, n for a neutron
     fn display(&self) {
-        for square in &self.board {
-            match square {
-                None => print!("."),
-                Some(x) => x.display(),
+        for row in &self.board {
+            for square in row {
+                match square {
+                    None => print!("."),
+                    Some(x) => x.display(),
+                }
             }
-            std::io::stdout().flush().unwrap();
+            println!();
         }
-        println!();
     }
 
     /// function to update the current status of the board one iteration
@@ -82,7 +89,7 @@ impl Area {
 
 /// Represents the "direction" a particle is traveling, with up on the
 /// screen corresponding to North.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 enum Dir {
     N,
     NE,
@@ -95,7 +102,7 @@ enum Dir {
 }
 
 /// Represents the charge of a single particle
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 enum Charge {
     NEG = -1,
     ZERO = 0,
