@@ -6,24 +6,28 @@ const HEIGHT: usize = 10;
 const WIDTH: usize = 20;
 
 fn main() {
-    let nuclide = Nuclide::new(4.5, Dir::N, 3.0, Charge::POS);
+    // Create display area and populate it with some particles
     let mut area = Area::new();
-    area.add(nuclide, 2, 3);
+    let nuclide1 = Nuclide::new(4.5, (Unit::Pos, Unit::Zero), 3.0, Unit::Pos);
+    let nuclide2 = Nuclide::new(3.0, (Unit::Neg, Unit::Pos), 2.4, Unit::Zero);
+    area.add(nuclide1, 2, 3);
+    area.add(nuclide2, 5, 8);
+
     area.display();
 }
 
 /// A Nuclide represents a proton or neutron, with a mass, velocity, and direction.
-/// A Nuclide with a POS charge represents a proton, ZERO charge a neutron.
+/// A Nuclide with a Pos charge represents a proton, Zero charge a neutron.
 #[derive(Debug, Clone, Copy)]
 struct Nuclide {
     mass: f32,
-    dir: Dir,
+    dir: (Unit, Unit),
     vel: f32,
-    charge: Charge,
+    charge: Unit,
 }
 
 impl Nuclide {
-    fn new(mass: f32, dir: Dir, vel: f32, charge: Charge) -> Nuclide {
+    fn new(mass: f32, dir: (Unit, Unit), vel: f32, charge: Unit) -> Nuclide {
         Nuclide {
             mass,
             dir,
@@ -33,9 +37,9 @@ impl Nuclide {
     }
     fn display(&self) {
         match self.charge {
-            Charge::POS => print!("p"),
-            Charge::ZERO => print!("n"),
-            Charge::NEG => print!("e"),
+            Unit::Pos => print!("p"),
+            Unit::Zero => print!("n"),
+            Unit::Neg => print!("e"),
         }
     }
 }
@@ -87,9 +91,11 @@ impl Area {
     }
 }
 
+/*
 /// Represents the "direction" a particle is traveling, with up on the
 /// screen corresponding to North.
 #[derive(Debug, Clone, Copy)]
+//struct Dir (Unit, Unit);
 enum Dir {
     N,
     NE,
@@ -100,13 +106,14 @@ enum Dir {
     W,
     NW,
 }
+*/
 
 /// Represents the charge of a single particle
 #[derive(Debug, Clone, Copy)]
-enum Charge {
-    NEG = -1,
-    ZERO = 0,
-    POS = 1,
+enum Unit {
+    Neg = -1,
+    Zero = 0,
+    Pos = 1,
 }
 
 /*
