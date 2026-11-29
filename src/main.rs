@@ -1,6 +1,8 @@
 //! Rusty Reactor
-//! Daniel Schuster
+//! Daniel Schuster 2026
 
+
+use Unit::*;
 
 const HEIGHT: usize = 10;
 const WIDTH: usize = 20;
@@ -8,8 +10,8 @@ const WIDTH: usize = 20;
 fn main() {
     // Create display area and populate it with some particles
     let mut area = Area::new();
-    let nuclide1 = Nuclide::new((3,4), 4.5, (Unit::Pos, Unit::Zero), 3.0, Unit::Pos);
-    let nuclide2 = Nuclide::new((5,8), 3.0, (Unit::Neg, Unit::Pos), 2.4, Unit::Zero);
+    let nuclide1 = Nuclide::new((3,4), 4.5, (Pos, Zero), 3.0, Pos);
+    let nuclide2 = Nuclide::new((5,8), 3.0, (Neg, Pos), 2.4, Zero);
     area.add(nuclide1);
     area.add(nuclide2);
 
@@ -40,9 +42,9 @@ impl Nuclide {
     }
     fn display(&self) {
         match self.charge {
-            Unit::Pos => print!("p"),
-            Unit::Zero => print!("n"),
-            Unit::Neg => print!("e"),
+            Pos => print!("p"),
+            Zero => print!("n"),
+            Neg => print!("e"),
         }
     }
 
@@ -52,7 +54,9 @@ impl Nuclide {
     fn in_collision_range(&self, p: &Nuclide) -> bool {
         let (x1, y1) = self.loc;
         let (x2, y2) = p.loc;
-        (0..=1).contains(&x1.abs_diff(x2)) && (0..=1).contains(&y1.abs_diff(y2))
+        let res = (0..=1).contains(&x1.abs_diff(x2)) && (0..=1).contains(&y1.abs_diff(y2));
+        eprintln!("In in_collision_range(), result = {} for selfloc={:?} and ploc={:?}", res, self.loc, p.loc);
+        res
     }
 
     /// Function to update the direction and velocity of two
@@ -77,7 +81,10 @@ impl Nuclide {
         self.vel *= p.mass / self.mass;
 
         //delete p
+    }
 
+    fn same_loc(&self, p: &Nuclide) -> bool {
+        self.loc == p.loc
     }
 
     /*
@@ -90,13 +97,13 @@ impl Nuclide {
 /// Updates a direction after a collision.
 fn update_dir(dir: (Unit, Unit)) -> (Unit, Unit) {
     let (x, y) = dir;
-    let mut new = Unit::Zero;
+    let mut new = Zero;
     match y {
-        Unit::Pos => {
-            new = Unit::Neg;
+        Pos => {
+            new = Neg;
         }
-        Unit::Neg => {
-            new = Unit::Pos;
+        Neg => {
+            new = Pos;
         }
         _ => {}
     }
@@ -158,8 +165,8 @@ impl Area {
     /// first particle within collision range.
     fn check_collides(&self, p1: &Nuclide) -> Option<Nuclide> {
         for p in &self.particles {
-            if p.in_collision_range(p1) {
-                println!("in check_collides(), found collision");
+            if p.in_collision_range(p1) && !p.same_loc(p1) {
+                eprintln!("in check_collides(), found collision");
                 return Some(*p);
                 //collide
             }
