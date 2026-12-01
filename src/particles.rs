@@ -1,6 +1,8 @@
 //! Rusty Reactor
 //! Daniel Schuster 2026
 
+use rand::RngExt;
+
 // constants for display area size, 16x9 ratio
 pub const WIDTH: f64 = 160.0;
 pub const HEIGHT: f64 = 90.0;
@@ -75,8 +77,25 @@ impl Area {
         self.particles.push(particle);
     }
 
+    /// Creates num particles with randomized parameters,
+    /// and adds them to the active Area.
+    pub fn add_particles_random(&mut self, num: i32) {
+        let mut rng = rand::rng();
+        for _ in 0..num {
+            let x = Particle::new(
+                rng.random_range(0.0..WIDTH),   //x position
+                rng.random_range(0.0..HEIGHT),  //y position
+                rng.random_range(-50.0..50.0),  //dx velocity
+                rng.random_range(-50.0..50.0),  //dy velocity
+                rng.random_range(0.2..5.0),     //radius
+                rng.random_range(-2..2),        //charge
+            );
+            self.add(x);
+        }
+    }
+
     /// Updates the position of all particles based on the
-    /// particles velocity (dx and dy) and the time elapsed (dt).
+    /// particle velocity (dx and dy) and the time elapsed (dt).
     /// Handles edges of the area by 'bouncing off' walls,
     /// reversing the appropriate velocity component.
     fn update_positions(&mut self, dt: f64) {
@@ -92,7 +111,7 @@ impl Area {
                 p.dx = -p.dx.abs();
             }
 
-            // make particles bounce off top/bottom walls
+            // make particles bounce off bottom/top walls
             if p.y <= p.radius {
                 p.dy = p.dy.abs();
             } else if p.y >= self.height - p.radius {
@@ -107,35 +126,44 @@ impl Area {
         for i in 0..self.particles.len() {
             for j in (i + 1)..self.particles.len() {
                 let (left, right) = self.particles.split_at_mut(j);
-                let a = &mut left[i];
-                let b = &mut right[0];
+                let p1 = &mut left[i];
+                let p2 = &mut right[0];
 
-                let dx = b.x - a.x;
-                let dy = b.y - a.y;
-                let distance = dx.hypot(dy);
-                let min_distance = a.radius + b.radius;
+                // calculate distance between particles
+                let delta_x = p2.x - p1.x;
+                let delta_y = p2.y - p1.y;
+                let distance = delta_x.hypot(delta_y);
 
+                // sum of the radii is distance between centerpoints
+                // at which the particles should collide
+                let min_distance = p1.radius + p2.radius;
+
+                // distance should never reach zero, but the condition
+                // is added to ensure no divide by zero possibility.
+                // if distance >= min_distance, no collision occurs.
                 if distance == 0.0 || distance >= min_distance {
                     continue;
                 }
 
-                let nx = dx / distance;
-                let ny = dy / distance;
+                let normal_x = delta_x / distance;
+                let normal_y = delta_y / distance;
 
-                // Separate the overlapping particles.
+                // separate any overlapping particles.
+                // needed for slow moving particles as well as separating
+                // particles that start out in overlapping positions.
                 let overlap = min_distance - distance;
-                a.x -= nx * overlap / 2.0;
-                a.y -= ny * overlap / 2.0;
-                b.x += nx * overlap / 2.0;
-                b.y += ny * overlap / 2.0;
+                p1.x -= normal_x * overlap / 2.0;
+                p1.y -= normal_y * overlap / 2.0;
+                p2.x += normal_x * overlap / 2.0;
+                p2.y += normal_y * overlap / 2.0;
 
                 // Exchange velocity components along the collision normal.
-                let relative_speed = (b.dx - a.dx) * nx + (b.dy - a.dy) * ny;
+                let relative_speed = (p2.dx - p1.dx) * normal_x + (p2.dy - p1.dy) * normal_y;
                 if relative_speed < 0.0 {
-                    a.dx += relative_speed * nx;
-                    a.dy += relative_speed * ny;
-                    b.dx -= relative_speed * nx;
-                    b.dy -= relative_speed * ny;
+                    p1.dx += relative_speed * normal_x * (1.0 / p1.radius);
+                    p1.dy += relative_speed * normal_y * (1.0 / p1.radius);
+                    p2.dx -= relative_speed * normal_x * (1.0 / p2.radius);
+                    p2.dy -= relative_speed * normal_y * (1.0 / p2.radius);
                 }
             }
         }

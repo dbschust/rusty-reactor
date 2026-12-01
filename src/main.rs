@@ -9,15 +9,9 @@ mod particles;
 use crate::particles::*;
 
 fn main() -> Result<()> {
-    // create example particles, add to active area
+    // create active area with some random particles
     let mut area = Area::new();
-    // Particle arguments: (x, y, dx, dy, radius, charge)
-    let x1 = Particle::new(20.0, 10.0, 16.0, 6.0, 1.7, 1);
-    let x2 = Particle::new(50.0, 15.0, -10.0, -4.0, 3.0, -1);
-    let x3 = Particle::new(35.0, 25.0, 4.0, -8.0, 2.2, 2);
-    area.add(x1);
-    area.add(x2);
-    area.add(x3);
+    area.add_particles_random(20);
 
     // setup and start ratatui interface loop
     color_eyre::install()?;
