@@ -5,13 +5,13 @@ use color_eyre::Result;
 use crossterm;
 use ratatui;
 
-mod particles;
-use crate::particles::*;
+mod area;
+use area::*;
 
 fn main() -> Result<()> {
     // create active area with some random particles
     let mut area = Area::new();
-    area.add_particles_random(20);
+    area.add_particles_random(30);
 
     // setup and start ratatui interface loop
     color_eyre::install()?;

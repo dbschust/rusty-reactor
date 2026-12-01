@@ -1,0 +1,80 @@
+//! Rusty Reactor
+//! Daniel Schuster 2026
+
+use rand::RngExt;
+
+mod particle;
+use particle::*;
+
+pub const WIDTH: f64 = 160.0;
+pub const HEIGHT: f64 = 90.0;
+
+/// Area represents the region in which particles will interact
+/// with each other.
+#[derive(Debug, Clone)]
+pub struct Area {
+    height: f64,
+    width: f64,
+    pub particles: Vec<Particle>,
+}
+
+impl Area {
+    pub fn new() -> Area {
+        Area {
+            height: HEIGHT,
+            width: WIDTH,
+            particles: Vec::new(),
+        }
+    }
+
+    /// moves an existing nuclide into the board area
+    fn add(&mut self, particle: Particle) {
+        self.particles.push(particle);
+    }
+
+    /// Creates num particles with randomized parameters,
+    /// and adds them to the active Area.
+    pub fn add_particles_random(&mut self, num: i32) {
+        let mut rng = rand::rng();
+        for _ in 0..num {
+            let x = Particle::new(
+                rng.random_range(0.0..WIDTH),   //x position
+                rng.random_range(0.0..HEIGHT),  //y position
+                rng.random_range(-50.0..50.0),  //dx velocity
+                rng.random_range(-50.0..50.0),  //dy velocity
+                rng.random_range(0.8..3.0),     //radius
+                rng.random_range(-2..2),        //charge
+            );
+            self.add(x);
+        }
+    }
+
+    /// Updates the position of all particles based on the
+    /// particle velocity (dx and dy) and the time elapsed (dt).
+    /// Handles edges of the area by 'bouncing off' walls,
+    /// reversing the appropriate velocity component.
+    fn update_positions(&mut self, dt: f64) {
+        for p in self.particles.iter_mut() {
+            p.update_position(dt, self.width, self.height);
+        }
+    }
+
+    /// Updates the state of all particles in the board.  First updates
+    /// particle positions based on velocity and elapsed time (dt), then
+    /// checks for collisions and updates velocities for any collisions.
+    pub fn update_state(&mut self, dt: f64) {
+        self.update_positions(dt);
+        // Resolve overlapping pairs as elastic collisions
+        for i in 0..self.particles.len() {
+            for j in (i + 1)..self.particles.len() {
+                // split to allow borrowing two particles mutably
+                let (left, right) = self.particles.split_at_mut(j);
+                let p1 = &mut left[i];
+                let p2 = &mut right[0];
+                // checks for collision, updates particles if they collide
+                p1.collide_elastic(p2);
+            }
+        }
+    }
+
+}
