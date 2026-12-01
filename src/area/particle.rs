@@ -71,6 +71,16 @@ impl Particle {
         }
     }
 
+    /// Renders the particle as a circle using ratatui
+    pub fn render(&self, ctx: &mut ratatui::widgets::canvas::Context) {
+        ctx.draw(&ratatui::widgets::canvas::Circle {
+            x: self.x,
+            y: self.y,
+            radius: self.radius,
+            color: self.get_color(),
+        });
+    }
+
     pub fn collide_elastic(&mut self, p1: &mut Particle) {
         // calculate distance between particles
         let delta_x = self.x - p1.x;

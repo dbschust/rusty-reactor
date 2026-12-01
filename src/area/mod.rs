@@ -15,7 +15,7 @@ pub const HEIGHT: f64 = 90.0;
 pub struct Area {
     height: f64,
     width: f64,
-    pub particles: Vec<Particle>,
+    particles: Vec<Particle>,
 }
 
 impl Area {
@@ -56,6 +56,13 @@ impl Area {
     fn update_positions(&mut self, dt: f64) {
         for p in self.particles.iter_mut() {
             p.update_position(dt, self.width, self.height);
+        }
+    }
+
+    /// Renders all current particles in the active area using ratatui
+    pub fn render(&self, ctx: &mut ratatui::widgets::canvas::Context) {
+        for p in &self.particles {
+            p.render(ctx);
         }
     }
 

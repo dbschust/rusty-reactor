@@ -35,29 +35,18 @@ fn run(mut terminal: ratatui::DefaultTerminal, area: &mut Area) -> Result<()> {
         // mark last as current time to use in dt calculation for next iteration
         last = std::time::Instant::now();
 
-        // draw points on screen corresponding to particles
-        // terminal.draw(render)?;
+        // perform rendering step - draw rectangular border frame (block)
+        // then render circles on screen corresponding to particles in area
         terminal.draw(|frame| {
             let canvas = ratatui::widgets::canvas::Canvas::default()
                 .block(block.clone())
                 .x_bounds([0.0, WIDTH])
                 .y_bounds([0.0, HEIGHT])
-                .paint(|ctx| {
-                    for p in &area.particles {
-                        let (x, y) = p.get_pos();
-                        ctx.draw(&ratatui::widgets::canvas::Circle {
-                            x,
-                            y,
-                            radius: p.get_radius(),
-                            color: p.get_color(),
-                        });
-                    }
-                });
-
+                .paint(|ctx| { area.render(ctx); });
             frame.render_widget(canvas, frame.area());
         })?;
 
-        // use q key event to exit the program
+        // use q key terminal event to exit the program
         if crossterm::event::poll(std::time::Duration::ZERO)?
             && let crossterm::event::Event::Key(key) = crossterm::event::read()?
             && let crossterm::event::KeyCode::Char(x) = key.code
@@ -65,8 +54,8 @@ fn run(mut terminal: ratatui::DefaultTerminal, area: &mut Area) -> Result<()> {
         {
             break;
         }
-        // add delay between each rendering update
-        std::thread::sleep(std::time::Duration::from_millis(16)); // roughly 60 frames/sec
+        // add small delay between each rendering update
+        std::thread::sleep(std::time::Duration::from_millis(16)); // ~60 frames/sec
     }
     Ok(())
 }
