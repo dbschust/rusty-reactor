@@ -1,29 +1,31 @@
 //! Rusty Reactor
 //! Daniel Schuster 2026
 
-const HEIGHT: usize = 30;
-const WIDTH: usize = 80;
+// constants for display area size, 16x9 ratio
+pub const WIDTH: f64 = 160.0;
+pub const HEIGHT: f64 = 90.0;
 
-/// A Paricle represents a proton, neutron, or atom with a charge, size, position
+/// A Particle represents a proton, neutron, or atom with a charge, radius, position
 /// represented by x,y and velocity/direction represented by dx,dy.
+/// Radius also acts a simplified proxy for mass for calculations.
 #[derive(Debug, Clone, Copy)]
 pub struct Particle {
     x: f64,
     y: f64,
     dx: f64,
     dy: f64,
-    size: f64,
+    radius: f64,
     charge: i8,
 }
 
 impl Particle {
-    pub fn new(x: f64, y: f64, dx: f64, dy: f64, size: f64, charge: i8) -> Particle {
+    pub fn new(x: f64, y: f64, dx: f64, dy: f64, radius: f64, charge: i8) -> Particle {
         Particle {
             x,
             y,
             dx,
             dy,
-            size,
+            radius,
             charge,
         }
     }
@@ -32,8 +34,21 @@ impl Particle {
         (self.x, self.y)
     }
 
-    pub fn get_size(&self) -> f64 {
-        self.size
+    pub fn get_radius(&self) -> f64 {
+        self.radius
+    }
+
+    /// Uses the charge of a particle to return its color
+    /// for rendering with ratatui.  Negative charges are red,
+    /// zero and positive charges are blue, with charges close
+    /// to zero being represented by lighter colors.
+    pub fn get_color(&self) -> ratatui::style::Color {
+        match self.charge {
+            ..-1 => ratatui::style::Color::Red,
+            -1..0 => ratatui::style::Color::LightRed,
+            0..1 => ratatui::style::Color::LightBlue,
+            1.. => ratatui::style::Color::Blue,
+        }
     }
 }
 
@@ -41,8 +56,8 @@ impl Particle {
 /// with each other.
 #[derive(Debug, Clone)]
 pub struct Area {
-    height: usize,
-    width: usize,
+    height: f64,
+    width: f64,
     pub particles: Vec<Particle>,
 }
 
@@ -60,29 +75,34 @@ impl Area {
         self.particles.push(particle);
     }
 
-    pub fn update_state(&mut self, dt: f64) {
-        // integrate motion and bounce from the walls.
+    /// Updates the position of all particles based on the
+    /// particles velocity (dx and dy) and the time elapsed (dt).
+    /// Handles edges of the area by 'bouncing off' walls,
+    /// reversing the appropriate velocity component.
+    fn update_positions(&mut self, dt: f64) {
         for p in self.particles.iter_mut() {
+            // update x and y coordinates
             p.x += p.dx * dt;
             p.y += p.dy * dt;
 
-            if p.x < p.size {
-                p.x = p.size;
+            // make particles bounce off left/right walls
+            if p.x <= p.radius {
                 p.dx = p.dx.abs();
-            } else if p.x > self.width as f64 - p.size {
-                p.x = self.width as f64 - p.size;
+            } else if p.x >= self.width - p.radius {
                 p.dx = -p.dx.abs();
             }
 
-            if p.y < p.size {
-                p.y = p.size;
+            // make particles bounce off top/bottom walls
+            if p.y <= p.radius {
                 p.dy = p.dy.abs();
-            } else if p.y > self.height as f64 - p.size {
-                p.y = self.height as f64 - p.size;
+            } else if p.y >= self.height - p.radius {
                 p.dy = -p.dy.abs();
             }
         }
+    }
 
+    pub fn update_state(&mut self, dt: f64) {
+        self.update_positions(dt);
         // Resolve overlapping pairs as elastic collisions
         for i in 0..self.particles.len() {
             for j in (i + 1)..self.particles.len() {
@@ -93,7 +113,7 @@ impl Area {
                 let dx = b.x - a.x;
                 let dy = b.y - a.y;
                 let distance = dx.hypot(dy);
-                let min_distance = a.size + b.size;
+                let min_distance = a.radius + b.radius;
 
                 if distance == 0.0 || distance >= min_distance {
                     continue;
