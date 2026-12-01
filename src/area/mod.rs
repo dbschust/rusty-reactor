@@ -66,10 +66,12 @@ impl Area {
         }
     }
 
-    /// Updates the state of all particles in the board.  First updates
+    /// Updates the state of all particles in the board.  First removes
+    /// any particles that have been absorbed and need removed, then updates
     /// particle positions based on velocity and elapsed time (dt), then
     /// checks for collisions and updates velocities for any collisions.
     pub fn update_state(&mut self, dt: f64) {
+        self.particles.retain(|p| !p.needs_cleaned());
         self.update_positions(dt);
         // Resolve overlapping pairs as elastic collisions
         for i in 0..self.particles.len() {
@@ -78,8 +80,8 @@ impl Area {
                 let (left, right) = self.particles.split_at_mut(j);
                 let p1 = &mut left[i];
                 let p2 = &mut right[0];
-                // checks for collision, updates particles if they collide
-                p1.collide_elastic(p2);
+                // checks for collisions, updates particles if they collide
+                p1.collide(p2);
             }
         }
     }
