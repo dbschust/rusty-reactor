@@ -7,19 +7,19 @@ use std::f64::consts::PI;
 use rand::RngExt;
 
 // threshold above which particles get absorbed
-const VEL_THRESHOLD: f64 = 6.0;
+const VEL_THRESHOLD: f64 = 20.0;
 // difference between sizes above which particles get absorbed
 const RADIUS_THRESHOLD: f64 = 1.0;
 // radius threshold above which particles 'fission'
-const SPLIT_THRESHOLD: f64 = 10.0;
+const SPLIT_THRESHOLD: f64 = 12.0;
 // ratio of a particles 'mass' that gets split into fission fragments
-const FF_RATIO: f64 = 0.8;
+const FF_RATIO: f64 = 0.60;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
-    LIVE,
-    DEAD,
-    FISSILE,
+    Live,
+    Dead,
+    Fissile,
 }
 
 /// A Particle represents a proton, neutron, or atom with a charge, radius, position
@@ -50,13 +50,12 @@ impl Particle {
     }
 
     /// Uses the charge of a particle to return its color
-    /// for rendering with ratatui.  Negative charges are red,
-    /// zero and positive charges are blue, with charges close
-    /// to zero being represented by lighter colors.
+    /// for rendering with ratatui so that charges can be
+    /// differentiated it is more visually interesting.
     pub fn get_color(&self) -> ratatui::style::Color {
         match self.charge {
             ..-1 => ratatui::style::Color::Red,
-            -1..0 => ratatui::style::Color::LightMagenta,
+            -1..0 => ratatui::style::Color::White,
             0..1 => ratatui::style::Color::LightCyan,
             1.. => ratatui::style::Color::Blue,
         }
@@ -70,17 +69,23 @@ impl Particle {
         self.x += self.dx * dt;
         self.y += self.dy * dt;
 
-        // make particles bounce off left/right walls
+        // make particles bounce off left/right walls, and
+        // clip positions to the active area.
         if self.x <= self.radius {
+            self.x = self.radius;
             self.dx = self.dx.abs();
         } else if self.x >= width - self.radius {
+            self.x = width - self.radius;
             self.dx = -self.dx.abs();
         }
 
-        // make particles bounce off bottom/top walls
+        // make particles bounce off bottom/top walls, and
+        // clip positions to the active area.
         if self.y <= self.radius {
+            self.y = self.radius;
             self.dy = self.dy.abs();
         } else if self.y >= height - self.radius {
+            self.y = height - self.radius;
             self.dy = -self.dy.abs();
         }
     }
@@ -113,22 +118,22 @@ impl Particle {
 
     /// Returns true if the particle should be removed
     /// from the active area's particle list.
-    pub fn needs_cleaned(&self) -> bool {
-        self.status == Status::DEAD
+    pub fn is_dead(&self) -> bool {
+        self.status == Status::Dead
     }
 
     /// Returns true if the particle should undergo fission
     pub fn is_fissile(&self) -> bool {
-        self.status == Status::FISSILE
+        self.status == Status::Fissile
     }
 
-    /// Mark the absorbed particle for removal by setting status to DEAD,
+    /// Mark the absorbed particle for removal by setting status to Dead,
     /// Set radius 0 and position to be off screen, to limit possibility of
     /// further interactions before getting removed from the active area.
     pub fn mark_for_removal(&mut self) {
         self.radius = -1.0;
         self.x = -20.0;
-        self.status = Status::DEAD;
+        self.status = Status::Dead;
     }
 
     /// Renders the particle as a colored circle using ratatui
@@ -172,7 +177,7 @@ impl Particle {
         self.y += normal_y * overlap / 2.0;
 
         // determine which form of particle interaction should occur
-        if self.radius >= p1.radius + RADIUS_THRESHOLD && p1.dx.abs()+p1.dy.abs() >= VEL_THRESHOLD {
+        if (self.radius - p1.radius).abs() >= RADIUS_THRESHOLD && (p1.dx.abs()+p1.dy.abs()) >= VEL_THRESHOLD {
             self.absorb(p1, normal_x, normal_y);
         } else {
             self.collide_elastic(p1, normal_x, normal_y);
@@ -214,7 +219,7 @@ impl Particle {
         if self.radius > SPLIT_THRESHOLD {
             // must mark as fissile and call Area::fission so that
             // fission fragments can be added to active area
-            self.status = Status::FISSILE;
+            self.status = Status::Fissile;
         }
     }
 
@@ -236,17 +241,29 @@ impl Particle {
             // calculate position for current fragment
             let (x, y) = self.get_ff_loc();
 
-            // create a new fission fragment, add it to active area
+            // create a new fission fragment, add it to vector
             let ff = Particle::new(
-                x,                              //x position
-                y,                              //y position
-                rng.random_range(-50.0..50.0),  //dx velocity
-                rng.random_range(-50.0..50.0),  //dy velocity
-                ff_radius,                      //radius
-                rng.random_range(-2..2),        //charge
-                Status::LIVE,                   //particle status
+                x,                                  //x position
+                y,                                  //y position
+                rng.random_range(-100.0..100.0),    //dx velocity
+                rng.random_range(-100.0..100.0),    //dy velocity
+                ff_radius,                          //radius
+                rng.random_range(-2..2),            //charge
+                Status::Live,                       //particle status
+            );
+            // create a smaller particle representing a neutron
+            // along with each fission fragment
+            let neutron = Particle::new(
+                x,                                  //x position
+                y,                                  //y position
+                rng.random_range(-100.0..100.0),    //dx velocity
+                rng.random_range(-100.0..100.0),    //dy velocity
+                rng.random_range(0.5..0.9),         //radius
+                0,                                  //charge
+                Status::Live,                       //particle status
             );
             ffs.push(ff);
+            ffs.push(neutron);
             
         }
         self.mark_for_removal();

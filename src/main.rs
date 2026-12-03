@@ -11,7 +11,7 @@ use area::*;
 fn main() -> Result<()> {
     // create active area with some random particles
     let mut area = Area::new();
-    area.add_particles_random(30);
+    area.add_particles_random(25);
 
     // setup and start ratatui interface loop
     color_eyre::install()?;

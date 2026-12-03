@@ -8,7 +8,7 @@ use particle::*;
 
 pub const WIDTH: f64 = 160.0;
 pub const HEIGHT: f64 = 90.0;
-// pub const FF_RATIO: f64 = 0.8;
+pub const SCRAM_THRESHOLD: usize = 200;
 
 /// Area represents the region in which particles will interact
 /// with each other.
@@ -43,9 +43,9 @@ impl Area {
                 rng.random_range(0.0..HEIGHT),  //y position
                 rng.random_range(-50.0..50.0),  //dx velocity
                 rng.random_range(-50.0..50.0),  //dy velocity
-                rng.random_range(0.8..3.0),     //radius
+                rng.random_range(0.4..2.2),     //radius
                 rng.random_range(-2..2),        //charge
-                Status::LIVE,                   //particle status
+                Status::Live,                   //particle status
             );
             self.add(x);
         }
@@ -72,9 +72,10 @@ impl Area {
     /// any particles that have been absorbed and need removed, then updates
     /// particle positions based on velocity and elapsed time (dt), then
     /// checks for collisions and updates velocities for any collisions.
-    pub fn update_state(&mut self, dt: f64) {
-        self.particles.retain(|p| !p.needs_cleaned());
+    pub fn update_state(&mut self, dt: f64, /*ctx: &mut ratatui::widgets::canvas::Context*/) {
+        self.particles.retain(|p| !p.is_dead());
         self.update_positions(dt);
+        self.safety_check();
         // Resolve overlapping pairs as elastic collisions
         for i in 0..self.particles.len() {
             for j in (i + 1)..self.particles.len() {
@@ -84,6 +85,7 @@ impl Area {
                 let p2 = &mut right[0];
                 // checks for collisions, updates particles if they collide
                 p1.collide(p2);
+                // resolves any pending fissions, adds resulting particles
                 if p1.is_fissile() {
                     let mut ffs = p1.fission();
                     self.particles.append(&mut ffs);
@@ -92,5 +94,12 @@ impl Area {
         }
     }
 
+    fn safety_check(&mut self) {
+        if self.particles.len() >= SCRAM_THRESHOLD {
+            panic!("Your reactor was about to go prompt critical\n \
+                    with {} active particles.  A scram (emergency shutdown)\n \
+                    was inserted to avoid a meltdown (of your CPU).", self.particles.len());
+        } 
+    }
 
 }
