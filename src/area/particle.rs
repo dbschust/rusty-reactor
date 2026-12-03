@@ -1,10 +1,26 @@
 //! Rusty Reactor
 //! Daniel Schuster 2026
 
+
+use std::f64::consts::PI;
+
+use rand::RngExt;
+
 // threshold above which particles get absorbed
 const VEL_THRESHOLD: f64 = 6.0;
 // difference between sizes above which particles get absorbed
 const RADIUS_THRESHOLD: f64 = 1.0;
+// radius threshold above which particles 'fission'
+const SPLIT_THRESHOLD: f64 = 10.0;
+// ratio of a particles 'mass' that gets split into fission fragments
+const FF_RATIO: f64 = 0.8;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Status {
+    LIVE,
+    DEAD,
+    FISSILE,
+}
 
 /// A Particle represents a proton, neutron, or atom with a charge, radius, position
 /// represented by x,y and velocity/direction represented by dx,dy.
@@ -17,10 +33,11 @@ pub struct Particle {
     dy: f64,
     radius: f64,
     charge: i8,
+    status: Status,
 }
 
 impl Particle {
-    pub fn new(x: f64, y: f64, dx: f64, dy: f64, radius: f64, charge: i8) -> Particle {
+    pub fn new(x: f64, y: f64, dx: f64, dy: f64, radius: f64, charge: i8, status: Status) -> Self {
         Particle {
             x,
             y,
@@ -28,6 +45,7 @@ impl Particle {
             dy,
             radius,
             charge,
+            status,
         }
     }
 
@@ -67,8 +85,50 @@ impl Particle {
         }
     }
 
+    /// Returns the amount of 'mass' that should be contained
+    /// in the fission fragments when a particle splits, based
+    /// on the radius of the fissioning particle.
+    pub fn get_ff_total(&self) -> f64 {
+        FF_RATIO * self.radius
+    }
+
+    /// Returns the radius of a new fission fragment caused from fission of
+    /// the particle, based on the number of fission fragments and a
+    /// randomized multiplier that adds noise. 
+    pub fn get_ff_radius(&self, num_ffs: i32) -> f64 {
+        let mut rng = rand::rng();
+        let rand_ratio = rng.random_range(0.5..1.5);
+        self.radius / num_ffs as f64 * rand_ratio
+    }
+
+    /// Returns a random (x, y) location within the radius of the current
+    /// particle.  Used to get a random location for a fission fragment
+    /// to appear upon fissioning of the current particle.
+    pub fn get_ff_loc(&self) -> (f64, f64) {
+        let mut rng = rand::rng();
+        let rand_x = rng.random_range(-self.radius..self.radius);
+        let rand_y = rng.random_range(-self.radius..self.radius);
+        (self.x + rand_x, self.y + rand_y)
+    }
+
+    /// Returns true if the particle should be removed
+    /// from the active area's particle list.
     pub fn needs_cleaned(&self) -> bool {
-        self.radius <= 0.0
+        self.status == Status::DEAD
+    }
+
+    /// Returns true if the particle should undergo fission
+    pub fn is_fissile(&self) -> bool {
+        self.status == Status::FISSILE
+    }
+
+    /// Mark the absorbed particle for removal by setting status to DEAD,
+    /// Set radius 0 and position to be off screen, to limit possibility of
+    /// further interactions before getting removed from the active area.
+    pub fn mark_for_removal(&mut self) {
+        self.radius = -1.0;
+        self.x = -20.0;
+        self.status = Status::DEAD;
     }
 
     /// Renders the particle as a colored circle using ratatui
@@ -111,27 +171,33 @@ impl Particle {
         self.x += normal_x * overlap / 2.0;
         self.y += normal_y * overlap / 2.0;
 
+        // determine which form of particle interaction should occur
         if self.radius >= p1.radius + RADIUS_THRESHOLD && p1.dx.abs()+p1.dy.abs() >= VEL_THRESHOLD {
             self.absorb(p1, normal_x, normal_y);
+        } else {
+            self.collide_elastic(p1, normal_x, normal_y);
         }
-        self.collide_elastic(p1, normal_x, normal_y);
     }
 
     /// Calculates the relative speed based on the particles current velocity
     /// values and the normal vector.  Updates the particle's velocity for an
     /// elastic collision, using radius as a proxy for particle mass (larger radius
-    /// corresponds to less effect on velocity from collision)
+    /// corresponds to less effect on velocity from the collision).
     fn collide_elastic(&mut self, p1: &mut Particle, normal_x: f64, normal_y: f64) {
         // Exchange velocity components along the collision normal.
         let relative_speed = (self.dx - p1.dx) * normal_x + (self.dy - p1.dy) * normal_y;
         if relative_speed < 0.0 {
-            p1.dx += relative_speed * normal_x * (1.0 / p1.radius);
-            p1.dy += relative_speed * normal_y * (1.0 / p1.radius);
-            self.dx -= relative_speed * normal_x * (1.0 / self.radius);
-            self.dy -= relative_speed * normal_y * (1.0 / self.radius);
+            p1.dx += relative_speed * normal_x / p1.radius;
+            p1.dy += relative_speed * normal_y / p1.radius;
+            self.dx -= relative_speed * normal_x / self.radius;
+            self.dy -= relative_speed * normal_y / self.radius;
         }
     }
 
+    /// Makes the self particle absorb p1 particle.  Updates the velocity based on
+    /// the normal vector, and adds the radius and charge of p1 to the particle.
+    /// Marks p1 for removal from the active area, then additionally triggers a
+    /// 'fission' or split if the particle is large enough.
     fn absorb(&mut self, p1: &mut Particle, normal_x: f64, normal_y: f64) {
         // update velocity of the absorbing particle, similar to a elastic collision
         let relative_speed = (self.dx - p1.dx) * normal_x + (self.dy - p1.dy) * normal_y;
@@ -139,24 +205,52 @@ impl Particle {
             self.dx -= relative_speed * normal_x * (1.0 / self.radius);
             self.dy -= relative_speed * normal_y * (1.0 / self.radius);
         }
-        // new charge and radius will be sum of the two particles
+        // update charge and radius based on absorbed particle 
         self.charge += p1.charge;
-        self.radius += p1.radius;
+        self.radius += p1.radius / 2.0 * PI;
 
-        // mark the absorbed particle for removal by setting radius=-1.0,
-        // which should never be the case normally
-        p1.radius = -1.0;
-        // set position to be off screen, to ensure it doesn't have any
-        // further interactions before getting removed from the Area
-        p1.x = -20.0;
+        p1.mark_for_removal();
+
+        if self.radius > SPLIT_THRESHOLD {
+            // must mark as fissile and call Area::fission so that
+            // fission fragments can be added to active area
+            self.status = Status::FISSILE;
+        }
     }
 
-    fn fission(&mut self) {
-        todo!("implement splitting of large particles");
-    }
+    pub fn fission(&mut self) -> Vec<Particle> {
+        let mut rng = rand::rng();
+        let mut ffs = Vec::new();
+        // ff_total_radius will track the 'remaining mass' that needs
+        // to be converted from the fissioning particle to its fragments
+        let mut ff_total_radius = self.get_ff_total();
+        let num_ffs: i32 = rng.random_range(2..4);
 
-    fn emit(&mut self) {
-        todo!("implement emission of a smaller particle when a high energy particle gets absorbed");
+        // loop to create fission fragments, uses exactly FF_RATIO of the total radius
+        // that needs to be converted from the fissioning particle.
+        while ff_total_radius > 0.0 {
+            // calculate radius to use for current fragment, subtract it from the total
+            let ff_radius = ff_total_radius.min(self.get_ff_radius(num_ffs));
+            ff_total_radius -= ff_radius;
+
+            // calculate position for current fragment
+            let (x, y) = self.get_ff_loc();
+
+            // create a new fission fragment, add it to active area
+            let ff = Particle::new(
+                x,                              //x position
+                y,                              //y position
+                rng.random_range(-50.0..50.0),  //dx velocity
+                rng.random_range(-50.0..50.0),  //dy velocity
+                ff_radius,                      //radius
+                rng.random_range(-2..2),        //charge
+                Status::LIVE,                   //particle status
+            );
+            ffs.push(ff);
+            
+        }
+        self.mark_for_removal();
+        ffs
     }
 
 }

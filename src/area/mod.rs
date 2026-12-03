@@ -8,6 +8,7 @@ use particle::*;
 
 pub const WIDTH: f64 = 160.0;
 pub const HEIGHT: f64 = 90.0;
+// pub const FF_RATIO: f64 = 0.8;
 
 /// Area represents the region in which particles will interact
 /// with each other.
@@ -19,7 +20,7 @@ pub struct Area {
 }
 
 impl Area {
-    pub fn new() -> Area {
+    pub fn new() -> Self {
         Area {
             height: HEIGHT,
             width: WIDTH,
@@ -44,6 +45,7 @@ impl Area {
                 rng.random_range(-50.0..50.0),  //dy velocity
                 rng.random_range(0.8..3.0),     //radius
                 rng.random_range(-2..2),        //charge
+                Status::LIVE,                   //particle status
             );
             self.add(x);
         }
@@ -76,14 +78,19 @@ impl Area {
         // Resolve overlapping pairs as elastic collisions
         for i in 0..self.particles.len() {
             for j in (i + 1)..self.particles.len() {
-                // split to allow borrowing two particles mutably
+                // split vector to allow borrowing two particles mutably
                 let (left, right) = self.particles.split_at_mut(j);
                 let p1 = &mut left[i];
                 let p2 = &mut right[0];
                 // checks for collisions, updates particles if they collide
                 p1.collide(p2);
+                if p1.is_fissile() {
+                    let mut ffs = p1.fission();
+                    self.particles.append(&mut ffs);
+                }
             }
         }
     }
+
 
 }
