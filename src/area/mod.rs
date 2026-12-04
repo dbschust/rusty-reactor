@@ -8,7 +8,7 @@ use particle::*;
 
 pub const WIDTH: f64 = 160.0;
 pub const HEIGHT: f64 = 90.0;
-pub const SCRAM_THRESHOLD: usize = 200;
+pub const SCRAM_THRESHOLD: usize = 500;
 
 /// Area represents the region in which particles will interact
 /// with each other.

@@ -11,9 +11,9 @@ const VEL_THRESHOLD: f64 = 20.0;
 // difference between sizes above which particles get absorbed
 const RADIUS_THRESHOLD: f64 = 1.0;
 // radius threshold above which particles 'fission'
-const SPLIT_THRESHOLD: f64 = 12.0;
+const SPLIT_THRESHOLD: f64 = 11.0;
 // ratio of a particles 'mass' that gets split into fission fragments
-const FF_RATIO: f64 = 0.60;
+const FF_RATIO: f64 = 0.53;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
@@ -223,6 +223,10 @@ impl Particle {
         }
     }
 
+    /// Fissions, or splits, the current particle into several fission fragments
+    /// and neutrons.  The new particles will get random locations within the
+    /// area of the original particle.  The current particle gets marked for
+    /// removal once it splits.
     pub fn fission(&mut self) -> Vec<Particle> {
         let mut rng = rand::rng();
         let mut ffs = Vec::new();
@@ -238,10 +242,8 @@ impl Particle {
             let ff_radius = ff_total_radius.min(self.get_ff_radius(num_ffs));
             ff_total_radius -= ff_radius;
 
-            // calculate position for current fragment
-            let (x, y) = self.get_ff_loc();
-
             // create a new fission fragment, add it to vector
+            let (x, y) = self.get_ff_loc();
             let ff = Particle::new(
                 x,                                  //x position
                 y,                                  //y position
@@ -253,6 +255,7 @@ impl Particle {
             );
             // create a smaller particle representing a neutron
             // along with each fission fragment
+            let (x, y) = self.get_ff_loc();
             let neutron = Particle::new(
                 x,                                  //x position
                 y,                                  //y position
