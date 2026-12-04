@@ -1,30 +1,37 @@
 ## Rusty Reactor
-## Author: Daniel Schuster
+## Daniel Schuster 2026
 
 ### Overview
 This is a basic simulation of atomic interactions, modeled after a simplified version of
 what would occur in a nuclear reactor.  A system of particles interact with each other,
 with the following possible interactions that the program models:
 1. Elastic Collision
-    - Simple "bouncing" of particles off of each other
+    - Simple "bouncing" of particles off of each other.
 2. Absorption
     - A larger particle can absorb a smaller particle of sufficient energy (modeled in
-the program using velocity)
+the program using velocity).
 3. Fission
     - If a particle reaches a certain size, then it becomes fissile, and splits into
 several relatively large fission fragments, and some neutrons (simply very small 
 particles in the program).  
 
-### Ratatui Graphics
-This program uses the `ratatui` crate for rendering graphics in a terminal.  The crate
-documentation and examples were a valuable resource I used when implementing this.  
-
 ### Usage
 Run using `cargo run` from the command line.  Once the program is running, you can exit
-using the `q` key.  The program will automatically panic and exit with a message if the
+using the `q` key.  The user interface is written to have a 16x9 display ratio, so it should
+look good in a typical rectangular terminal.  The circles for the particles will look stretched
+into ovals if the terminal size is far away from a 16x9 ratio - it will still operate normally,
+but will look distorted.  
+The program will automatically panic and exit with a message if the
 system starts to reach an uncontrollable chain reaction.  The inherent randomness of the
 starting particles and the reactions means that this point may or may not be reached.
 This panic is intended behavior to avoid excessive CPU/Memory usage that could occur.
+
+### Ratatui Graphics
+This program uses the `ratatui` crate for rendering graphics in a terminal.  The crate
+documentation and examples were a valuable resource I used when implementing this.  
+Particles are rendered as colored circles in ratatui, with a delay inserted to create
+an approximately 60 frame-per-second display.  A time delta is tracked between frames
+to update the positions of particles on each iteration.
 
 ### Approximations and Departures from Realism
 This program is not meant to be scientifically accurate, and it uses 
