@@ -13,7 +13,7 @@ const RADIUS_THRESHOLD: f64 = 1.0;
 // radius threshold above which particles 'fission'
 const SPLIT_THRESHOLD: f64 = 11.0;
 // ratio of a particles 'mass' that gets split into fission fragments
-const FF_RATIO: f64 = 0.53;
+const FF_RATIO: f64 = 0.54;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
@@ -273,5 +273,70 @@ impl Particle {
         ffs
     }
 
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn particle(x: f64, y: f64, dx: f64, dy: f64, radius: f64) -> Particle {
+        Particle::new(x, y, dx, dy, radius, 1, Status::Live)
+    }
+
+    #[test]
+    fn update_position_moves_particle() {
+        let mut p = particle(10.0, 20.0, 2.0, -3.0, 1.0);
+
+        p.update_position(2.0, 100.0, 100.0);
+
+        assert_eq!((p.x, p.y), (14.0, 14.0));
+    }
+
+    #[test]
+    fn update_position_bounces_off_left_wall() {
+        let mut p = particle(2.0, 10.0, -5.0, 0.0, 1.0);
+
+        p.update_position(1.0, 100.0, 100.0);
+
+        assert_eq!(p.x, p.radius);
+        assert_eq!(p.dx, 5.0);
+    }
+
+    #[test]
+    fn mark_for_removal_sets_dead_status() {
+        let mut p = particle(10.0, 10.0, 0.0, 0.0, 2.0);
+
+        p.mark_for_removal();
+
+        assert!(p.is_dead());
+        assert_eq!(p.radius, -1.0);
+        assert_eq!(p.x, -20.0);
+    }
+
+    #[test]
+    fn fission_returns_fragments_and_marks_original_dead() {
+        let original_radius = 20.0;
+        let mut p = particle(50.0, 50.0, 0.0, 0.0, original_radius);
+
+        let fragments = p.fission();
+
+        assert!(p.is_dead());
+        assert!(fragments.len() >= 2);
+        assert_eq!(fragments.len() % 2, 0);
+
+        let fission_radius_sum: f64 = fragments
+            .iter()
+            .step_by(2)
+            .map(|fragment| fragment.radius)
+            .sum();
+
+        let expected = FF_RATIO * original_radius;
+        assert!((fission_radius_sum - expected).abs() < 1e-9);
+
+        for neutron in fragments.iter().skip(1).step_by(2) {
+            assert_eq!(neutron.charge, 0);
+            assert!((0.5..0.9).contains(&neutron.radius));
+        }
+    }
 }
 

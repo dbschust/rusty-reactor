@@ -101,5 +101,64 @@ impl Area {
                     was inserted to avoid a meltdown (of your CPU).", self.particles.len());
         } 
     }
-
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn particle(status: Status) -> Particle {
+        Particle::new(10.0, 10.0, 0.0, 0.0, 1.0, 0, status)
+    }
+
+    #[test]
+    fn new_area_starts_empty() {
+        let area = Area::new();
+
+        assert!(area.particles.is_empty());
+        assert_eq!(area.width, WIDTH);
+        assert_eq!(area.height, HEIGHT);
+    }
+
+    #[test]
+    fn add_particles_random_adds_requested_count() {
+        let mut area = Area::new();
+
+        area.add_particles_random(5);
+
+        assert_eq!(area.particles.len(), 5);
+    }
+
+    #[test]
+    fn add_particles_random_with_negative_count_adds_none() {
+        let mut area = Area::new();
+
+        area.add_particles_random(-1);
+
+        assert!(area.particles.is_empty());
+    }
+
+    #[test]
+    fn update_state_removes_dead_particles() {
+        let mut area = Area::new();
+        area.add(particle(Status::Dead));
+        area.add(particle(Status::Live));
+
+        area.update_state(0.0);
+
+        assert_eq!(area.particles.len(), 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "Your reactor was about to go prompt critical")]
+    fn safety_check_panics_at_particle_limit() {
+        let mut area = Area::new();
+
+        for _ in 0..SCRAM_THRESHOLD {
+            area.add(particle(Status::Live));
+        }
+
+        area.safety_check();
+    }
+}
+
