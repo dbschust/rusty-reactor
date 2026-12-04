@@ -2,8 +2,6 @@
 //! Daniel Schuster 2026
 
 use color_eyre::Result;
-use crossterm;
-use ratatui;
 
 mod area;
 use area::*;
@@ -42,7 +40,9 @@ fn run(mut terminal: ratatui::DefaultTerminal, area: &mut Area) -> Result<()> {
                 .block(block.clone())
                 .x_bounds([0.0, WIDTH])
                 .y_bounds([0.0, HEIGHT])
-                .paint(|ctx| { area.render(ctx); });
+                .paint(|ctx| {
+                    area.render(ctx);
+                });
             frame.render_widget(canvas, frame.area());
         })?;
 
@@ -59,4 +59,3 @@ fn run(mut terminal: ratatui::DefaultTerminal, area: &mut Area) -> Result<()> {
     }
     Ok(())
 }
-

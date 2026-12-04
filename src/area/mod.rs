@@ -39,13 +39,13 @@ impl Area {
         let mut rng = rand::rng();
         for _ in 0..num {
             let x = Particle::new(
-                rng.random_range(0.0..WIDTH),   //x position
-                rng.random_range(0.0..HEIGHT),  //y position
-                rng.random_range(-50.0..50.0),  //dx velocity
-                rng.random_range(-50.0..50.0),  //dy velocity
-                rng.random_range(0.4..2.2),     //radius
-                rng.random_range(-2..2),        //charge
-                Status::Live,                   //particle status
+                rng.random_range(0.0..WIDTH),  //x position
+                rng.random_range(0.0..HEIGHT), //y position
+                rng.random_range(-50.0..50.0), //dx velocity
+                rng.random_range(-50.0..50.0), //dy velocity
+                rng.random_range(0.4..2.2),    //radius
+                rng.random_range(-2..2),       //charge
+                Status::Live,                  //particle status
             );
             self.add(x);
         }
@@ -72,11 +72,12 @@ impl Area {
     /// any particles that have been absorbed and need removed, then updates
     /// particle positions based on velocity and elapsed time (dt), then
     /// checks for collisions and updates velocities for any collisions.
-    pub fn update_state(&mut self, dt: f64, /*ctx: &mut ratatui::widgets::canvas::Context*/) {
+    pub fn update_state(&mut self, dt: f64) {
         self.particles.retain(|p| !p.is_dead());
         self.update_positions(dt);
         self.safety_check();
-        // Resolve overlapping pairs as elastic collisions
+
+        // loop through pairs of particles in the area
         for i in 0..self.particles.len() {
             for j in (i + 1)..self.particles.len() {
                 // split vector to allow borrowing two particles mutably
@@ -84,8 +85,10 @@ impl Area {
                 let p1 = &mut left[i];
                 let p2 = &mut right[0];
                 // checks for collisions, updates particles if they collide
+                // this handles the logic for determining collision type as well
                 p1.collide(p2);
-                // resolves any pending fissions, adds resulting particles
+                // resolves any pending fissions, adds resulting fission
+                // fragment particles to the active area
                 if p1.is_fissile() {
                     let mut ffs = p1.fission();
                     self.particles.append(&mut ffs);
@@ -94,15 +97,22 @@ impl Area {
         }
     }
 
+    /// Checks if the number of active particles has become excessive, and
+    /// stops the program with a panic if so.  Prevents an uncontrolled
+    /// reaction that could use excessive system resources.
     fn safety_check(&mut self) {
         if self.particles.len() >= SCRAM_THRESHOLD {
-            panic!("Your reactor was about to go prompt critical\n \
+            panic!(
+                "Your reactor was about to go prompt critical\n \
                     with {} active particles.  A scram (emergency shutdown)\n \
-                    was inserted to avoid a meltdown (of your CPU).", self.particles.len());
-        } 
+                    was inserted to avoid a meltdown (of your CPU).",
+                self.particles.len()
+            );
+        }
     }
 }
 
+// Unit tests for the Area
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,4 +171,3 @@ mod tests {
         area.safety_check();
     }
 }
-

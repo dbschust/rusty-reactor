@@ -1,7 +1,6 @@
 //! Rusty Reactor
 //! Daniel Schuster 2026
 
-
 use std::f64::consts::PI;
 
 use rand::RngExt;
@@ -15,6 +14,7 @@ const SPLIT_THRESHOLD: f64 = 11.0;
 // ratio of a particles 'mass' that gets split into fission fragments
 const FF_RATIO: f64 = 0.54;
 
+/// Enum to represent all possible states of a particle.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Status {
     Live,
@@ -51,7 +51,7 @@ impl Particle {
 
     /// Uses the charge of a particle to return its color
     /// for rendering with ratatui so that charges can be
-    /// differentiated it is more visually interesting.
+    /// differentiated, and make it more visually interesting.
     pub fn get_color(&self) -> ratatui::style::Color {
         match self.charge {
             ..-1 => ratatui::style::Color::Red,
@@ -99,7 +99,7 @@ impl Particle {
 
     /// Returns the radius of a new fission fragment caused from fission of
     /// the particle, based on the number of fission fragments and a
-    /// randomized multiplier that adds noise. 
+    /// randomized multiplier that adds noise.
     pub fn get_ff_radius(&self, num_ffs: i32) -> f64 {
         let mut rng = rand::rng();
         let rand_ratio = rng.random_range(0.5..1.5);
@@ -122,13 +122,13 @@ impl Particle {
         self.status == Status::Dead
     }
 
-    /// Returns true if the particle should undergo fission
+    /// Returns true if the particle is ready to undergo fission.
     pub fn is_fissile(&self) -> bool {
         self.status == Status::Fissile
     }
 
     /// Mark the absorbed particle for removal by setting status to Dead,
-    /// Set radius 0 and position to be off screen, to limit possibility of
+    /// Set radius -1.0 and position to be off screen, to limit possibility of
     /// further interactions before getting removed from the active area.
     pub fn mark_for_removal(&mut self) {
         self.radius = -1.0;
@@ -136,7 +136,8 @@ impl Particle {
         self.status = Status::Dead;
     }
 
-    /// Renders the particle as a colored circle using ratatui
+    /// Renders the particle as a colored circle using ratatui,
+    /// using the particle charge to determine the color.
     pub fn render(&self, ctx: &mut ratatui::widgets::canvas::Context) {
         ctx.draw(&ratatui::widgets::canvas::Circle {
             x: self.x,
@@ -146,6 +147,11 @@ impl Particle {
         });
     }
 
+    /// Checks if a particle collides with the active particle.
+    /// If they are in collision range, calculates the normal vector
+    /// of the collision, and determines the type of collision
+    /// that should occur.  If particles are not in collision range,
+    /// simply returns early and does not alter either particle.
     pub fn collide(&mut self, p1: &mut Particle) {
         // calculate distance between particles
         let delta_x = self.x - p1.x;
@@ -177,7 +183,9 @@ impl Particle {
         self.y += normal_y * overlap / 2.0;
 
         // determine which form of particle interaction should occur
-        if (self.radius - p1.radius).abs() >= RADIUS_THRESHOLD && (p1.dx.abs()+p1.dy.abs()) >= VEL_THRESHOLD {
+        if (self.radius - p1.radius).abs() >= RADIUS_THRESHOLD
+            && (p1.dx.abs() + p1.dy.abs()) >= VEL_THRESHOLD
+        {
             self.absorb(p1, normal_x, normal_y);
         } else {
             self.collide_elastic(p1, normal_x, normal_y);
@@ -201,8 +209,8 @@ impl Particle {
 
     /// Makes the self particle absorb p1 particle.  Updates the velocity based on
     /// the normal vector, and adds the radius and charge of p1 to the particle.
-    /// Marks p1 for removal from the active area, then additionally triggers a
-    /// 'fission' or split if the particle is large enough.
+    /// Marks p1 for removal from the active area, then additionally marks a
+    /// particle as Fissile if it is large enough to split.
     fn absorb(&mut self, p1: &mut Particle, normal_x: f64, normal_y: f64) {
         // update velocity of the absorbing particle, similar to a elastic collision
         let relative_speed = (self.dx - p1.dx) * normal_x + (self.dy - p1.dy) * normal_y;
@@ -210,15 +218,15 @@ impl Particle {
             self.dx -= relative_speed * normal_x * (1.0 / self.radius);
             self.dy -= relative_speed * normal_y * (1.0 / self.radius);
         }
-        // update charge and radius based on absorbed particle 
+        // update charge and radius based on absorbed particle
         self.charge += p1.charge;
         self.radius += p1.radius / 2.0 * PI;
 
         p1.mark_for_removal();
 
         if self.radius > SPLIT_THRESHOLD {
-            // must mark as fissile and call Area::fission so that
-            // fission fragments can be added to active area
+            // must mark as fissile so that Area can handle
+            // adding fission fragments to active area
             self.status = Status::Fissile;
         }
     }
@@ -226,7 +234,8 @@ impl Particle {
     /// Fissions, or splits, the current particle into several fission fragments
     /// and neutrons.  The new particles will get random locations within the
     /// area of the original particle.  The current particle gets marked for
-    /// removal once it splits.
+    /// removal once it splits via assigning the Dead status.
+    /// Returns a Vec of the generated particles.
     pub fn fission(&mut self) -> Vec<Particle> {
         let mut rng = rand::rng();
         let mut ffs = Vec::new();
@@ -245,36 +254,35 @@ impl Particle {
             // create a new fission fragment, add it to vector
             let (x, y) = self.get_ff_loc();
             let ff = Particle::new(
-                x,                                  //x position
-                y,                                  //y position
-                rng.random_range(-100.0..100.0),    //dx velocity
-                rng.random_range(-100.0..100.0),    //dy velocity
-                ff_radius,                          //radius
-                rng.random_range(-2..2),            //charge
-                Status::Live,                       //particle status
+                x,                               //x position
+                y,                               //y position
+                rng.random_range(-100.0..100.0), //dx velocity
+                rng.random_range(-100.0..100.0), //dy velocity
+                ff_radius,                       //radius
+                rng.random_range(-2..2),         //charge
+                Status::Live,                    //particle status
             );
             // create a smaller particle representing a neutron
             // along with each fission fragment
             let (x, y) = self.get_ff_loc();
             let neutron = Particle::new(
-                x,                                  //x position
-                y,                                  //y position
-                rng.random_range(-100.0..100.0),    //dx velocity
-                rng.random_range(-100.0..100.0),    //dy velocity
-                rng.random_range(0.5..0.9),         //radius
-                0,                                  //charge
-                Status::Live,                       //particle status
+                x,                               //x position
+                y,                               //y position
+                rng.random_range(-100.0..100.0), //dx velocity
+                rng.random_range(-100.0..100.0), //dy velocity
+                rng.random_range(0.5..0.9),      //radius
+                0,                               //charge
+                Status::Live,                    //particle status
             );
             ffs.push(ff);
             ffs.push(neutron);
-            
         }
         self.mark_for_removal();
         ffs
     }
-
 }
 
+// Unit tests for Particle functions
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -339,4 +347,3 @@ mod tests {
         }
     }
 }
-
