@@ -22,13 +22,14 @@ The user interface is written to have a 16x9 display ratio, so it should
 look good in a typical rectangular terminal.  The circles for the particles will look stretched
 into ovals if the terminal size is far away from a 16x9 ratio - it will still operate normally,
 but will look distorted.  
+If possible, I would reccomend running the program with a dark mode terminal.  The particles
+may be more difficult to see with a lighter background.  Depending on the color scheme of your
+terminal, you can also alter the colors of the particles if desired to make them easier to see.
+Colors can be altered in the `get_color()` function in `particle.rs`.
 The program will automatically panic and exit with a message if the
 system starts to reach an uncontrollable chain reaction.  The inherent randomness of the
 starting particles and the reactions means that this point may or may not be reached.
 This panic is intended behavior to avoid excessive CPU/Memory usage that could occur.
-Depending on the color scheme of your terminal, you can also alter the colors of the particles
-if desired to make them easier to see, but in my testing it has worked well as-is.  Colors can
-be altered in the `get_color()` function in `particle.rs`.
 Additionally, if it is desired to make the reaction "speed up" or "slow down" this can
 be most easily accomplished by adjusting the `FF_RATIO` constant in `particle.rs`.  Increasing
 the value from its current level will cause the reaction to more quickly reach an
