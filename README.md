@@ -6,12 +6,12 @@ This is a basic simulation of atomic interactions, modeled after a simplified ve
 what would occur in a nuclear reactor.  A system of particles interact with each other,
 with the following possible interactions that the program models:
 1. Elastic Collision
-- Simple "bouncing" of particles off of each other
+    - Simple "bouncing" of particles off of each other
 2. Absorption
-- A larger particle can absorb a smaller particle of sufficient energy (modeled in
+    - A larger particle can absorb a smaller particle of sufficient energy (modeled in
 the program using velocity)
 3. Fission
-- If a particle reaches a certain size, then it becomes fissile, and splits into
+    - If a particle reaches a certain size, then it becomes fissile, and splits into
 several relatively large fission fragments, and some neutrons (simply very small 
 particles in the program).  
 
@@ -67,12 +67,12 @@ number of total particles, the greater this possibility is.
 
 ### Future Work and Improvements
 1. Adding parallelism in the rendering process for improved efficiency.
-2. Adding more functionality the user interface:
-- Controls to slow down or speed up the animation.
-- Displaying and handling errors inside the UI, and allowing restart of the system,
+2. Adding more functionality to the user interface, including:
+    - Controls to slow down or speed up the animation.
+    - Displaying and handling errors inside the UI, and allowing restart of the system,
 instead of the current method of using a panic.
-- Making a more visually interesting fission process, potentially animating
+    - Making a more visually interesting fission process, potentially animating
 a split of the fissioning particle.
-- Controls to add or remove particles while the system is running.
+    - Controls to add or remove particles while the system is running.
 3. Adding an automatic feedback mechanism to allow the system to continue running in
 a steady state condition indefinitely without getting out of control or fading away.
