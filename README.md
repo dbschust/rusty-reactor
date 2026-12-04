@@ -1,6 +1,9 @@
 ## Rusty Reactor
 ## Daniel Schuster 2026
 
+### Screenshot
+![Rusty Reactor screenshot](screenshot.png)
+
 ### Overview
 This is a basic simulation of atomic interactions, modeled after a simplified version of
 what would occur in a nuclear reactor.  A system of particles interact with each other,
